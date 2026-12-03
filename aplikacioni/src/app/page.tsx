@@ -19,7 +19,7 @@ export default async function Home() {
           <h1>Diçka nuk shkoi mirë</h1>
           <p role="alert">Nuk u lidhëm me databazën. Provo përsëri.</p>
           <div className="row">
-            <a className="button" href="/">Provo përsëri</a>
+            <Link className="button" href="/">Provo përsëri</Link>
             <Link className="button button--ghost" href="/panel">Paneli im</Link>
           </div>
         </section>

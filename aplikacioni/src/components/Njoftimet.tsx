@@ -2,138 +2,184 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNjoftimet, type Njoftim } from "@/lib/njoftimet-client";
 
-type Njoftim = {
-  id: string;
-  lloji: "kerkese_e_re" | "kerkese_pranuar";
-  udhetimId: string;
-  nisja: string;
-  destinacioni: string;
-  ora: string;
-  udhetari?: string;
-  shoferi?: string;
-  koha: string;
-};
-
-const INTERVALI_MS = 5000;
 const ZHDUKET_PAS_MS = 12000;
-// Në hapjen e parë në këtë pajisje shfaqen vetëm njoftimet e 30 minutave të fundit.
-const DRITARJA_FILLESTARE_MS = 30 * 60 * 1000;
 
 function titulli(n: Njoftim) {
-  return n.lloji === "kerkese_e_re" ? "Kërkesë e re për vend" : "Kërkesa u pranua!";
+  return n.lloji === "kerkese_refuzuar"
+    ? `${n.shoferi} e refuzoi kërkesën`
+    : `${n.shoferi} e pranoi kërkesën`;
 }
-function teksti(n: Njoftim) {
-  return n.lloji === "kerkese_e_re"
-    ? `${n.udhetari} kërkoi një vend në ${n.nisja} → ${n.destinacioni} (${n.ora}).`
-    : `${n.shoferi} të pranoi në ${n.nisja} → ${n.destinacioni} (${n.ora}). Vendi yt u konfirmua.`;
+
+function pershkrimi(n: Njoftim) {
+  return `${n.nisja} → ${n.destinacioni} · ${n.ora} · Kërkesa K-${n.kerkesId}`;
 }
 
 /**
- * Njoftime pop-up për gjithë aplikacionin.
- * Lexon /api/njoftimet çdo 5 sekonda (vetëm kur je i kyçur) dhe shfaq
- * një njoftim për çdo kërkesë të re (shoferi) ose kërkesë të pranuar (udhëtari).
- * ID-të e shfaqura ruhen në localStorage që njoftimi të mos përsëritet.
+ * Java 11 · qendra e njoftimeve.
+ * Lista dhe numri vijnë nga /api/njoftimet (të ruajtura në databazë).
+ * Toast-i shfaqet vetëm për ID të re pas leximit të parë dhe vetëm një herë.
+ * Historia mbetet në panel edhe pasi toast-i zhduket.
  */
 export function Njoftimet() {
-  const [lista, setLista] = useState<Njoftim[]>([]);
+  const [toasts, setToasts] = useState<Njoftim[]>([]);
+  const [hapur, setHapur] = useState(false);
+  const shfaqur = useRef(new Set<string>());
   const timerat = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const kuti = useRef<HTMLDivElement | null>(null);
 
-  const mbyll = useCallback((id: string) => {
-    setLista((l) => l.filter((n) => n.id !== id));
+  const mbyllToast = useCallback((id: string) => {
+    setToasts((l) => l.filter((n) => n.id !== id));
     const t = timerat.current.get(id);
     if (t) clearTimeout(t);
     timerat.current.delete(id);
   }, []);
 
-  useEffect(() => {
-    let aktiv = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let kontrolli: AbortController | null = null;
-    const timeratAktive = timerat.current;
-
-    async function lexo() {
-      if (timer) clearTimeout(timer);
-      kontrolli?.abort();
-      const ac = new AbortController();
-      kontrolli = ac;
+  const trajtoTeReja = useCallback((teReja: Njoftim[]) => {
+    const shto = teReja.filter((n) => !shfaqur.current.has(n.id));
+    if (shto.length === 0) return;
+    shto.forEach((n) => {
+      shfaqur.current.add(n.id);
+      timerat.current.set(n.id, setTimeout(() => mbyllToast(n.id), ZHDUKET_PAS_MS));
+      // Njoftimi i sistemit është opsional; lista brenda aplikacionit mbetet gjithmonë.
       try {
-        const res = await fetch("/api/njoftimet", { cache: "no-store", signal: ac.signal });
-        if (res.status === 401) return; // mysafir: nuk ka njoftime, ndalo leximin
-        if (!res.ok) throw new Error(String(res.status));
-        const data = (await res.json()) as { perdoruesi: string; njoftimet: Njoftim[] };
-        if (!aktiv) return;
-
-        const celesi = `rideshare:njoftimet:${data.perdoruesi}`;
-        const ruajtur = localStorage.getItem(celesi);
-        const pare = new Set<string>(ruajtur ? JSON.parse(ruajtur) : []);
-        const tani = Date.now();
-        const teReja = data.njoftimet.filter((n) =>
-          !pare.has(n.id) &&
-          (ruajtur !== null || tani - new Date(n.koha).getTime() < DRITARJA_FILLESTARE_MS),
-        );
-        // Mbaj vetëm ID-të që ende ekzistojnë, plus të rejat.
-        const aktuale = new Set(data.njoftimet.map((n) => n.id));
-        const perRuajtje = [...pare].filter((id) => aktuale.has(id));
-        data.njoftimet.forEach((n) => { if (!pare.has(n.id)) perRuajtje.push(n.id); });
-        localStorage.setItem(celesi, JSON.stringify(perRuajtje));
-
-        if (teReja.length > 0) {
-          setLista((l) => [...teReja, ...l].slice(0, 4));
-          teReja.forEach((n) => {
-            timeratAktive.set(n.id, setTimeout(() => mbyll(n.id), ZHDUKET_PAS_MS));
-            if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-              new Notification(titulli(n), { body: teksti(n), icon: "/icons/icon-192.png", tag: n.id });
-            }
+        if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+          new Notification(titulli(n), {
+            body: pershkrimi(n),
+            icon: "/icons/icon-192.png",
+            tag: `njoftim-${n.id}`,
           });
-          // Faqja e detajeve rilexon gjendjen menjëherë.
-          window.dispatchEvent(new Event("rideshare:rilexo"));
         }
-      } catch (e) {
-        if ((e as Error).name === "AbortError") return;
-        // Gabim rrjeti: provo sërish në ciklin e radhës.
+      } catch {
+        // Disa shfletues nuk lejojnë Notification pa Service Worker; tosti mbetet.
       }
-      if (aktiv) timer = setTimeout(lexo, INTERVALI_MS);
-    }
+    });
+    setToasts((l) => [...shto, ...l].slice(0, 4));
+  }, [mbyllToast]);
 
-    lexo();
-    const neRikthim = () => { if (!document.hidden) void lexo(); };
-    window.addEventListener("online", neRikthim);
-    document.addEventListener("visibilitychange", neRikthim);
+  const { lista, palexuar, iKycur, offline, lexuarMe } = useNjoftimet(trajtoTeReja);
+
+  useEffect(() => {
+    const t = timerat.current;
     return () => {
-      aktiv = false;
-      if (timer) clearTimeout(timer);
-      kontrolli?.abort();
-      window.removeEventListener("online", neRikthim);
-      document.removeEventListener("visibilitychange", neRikthim);
-      timeratAktive.forEach(clearTimeout);
-      timeratAktive.clear();
+      t.forEach(clearTimeout);
+      t.clear();
     };
-  }, [mbyll]);
+  }, []);
+
+  useEffect(() => {
+    if (!hapur) return;
+    const jashte = (e: MouseEvent) => {
+      if (kuti.current && !kuti.current.contains(e.target as Node)) setHapur(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setHapur(false); };
+    document.addEventListener("mousedown", jashte);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", jashte);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [hapur]);
+
+  if (iKycur !== true) return null;
 
   return (
-    <div className="toast-stack" aria-live="polite" aria-atomic="false">
-      {lista.map((n) => (
-        <div
-          key={n.id}
-          className={`toast ${n.lloji === "kerkese_pranuar" ? "toast--success" : "toast--info"}`}
-          role="status"
-        >
-          <span className="toast__icon" aria-hidden>
-            {n.lloji === "kerkese_pranuar" ? "✓" : "🔔"}
-          </span>
-          <div className="toast__body">
-            <strong>{titulli(n)}</strong>
-            <p>{teksti(n)}</p>
-            <Link className="toast__link" href={`/udhetimi/${n.udhetimId}`} onClick={() => mbyll(n.id)}>
-              {n.lloji === "kerkese_e_re" ? "Shiko dhe prano →" : "Shiko udhëtimin →"}
-            </Link>
+    <div className="njoftimet" ref={kuti}>
+      <button
+        type="button"
+        className="njoftimet__buton"
+        aria-expanded={hapur}
+        aria-controls="njoftimet-panel"
+        aria-label={palexuar > 0 ? `Njoftimet, ${palexuar} të palexuar` : "Njoftimet"}
+        onClick={() => setHapur((h) => !h)}
+      >
+        <span aria-hidden>🔔</span>
+        <span className="njoftimet__etikete">Njoftimet</span>
+        {palexuar > 0 && <span className="njoftimet__numri">{palexuar}</span>}
+      </button>
+
+      {hapur && (
+        <div className="njoftimet__panel" id="njoftimet-panel" role="dialog" aria-label="Njoftimet">
+          <div className="njoftimet__head">
+            <strong>Njoftimet</strong>
+            <span className={palexuar > 0 ? "badge badge--warning" : "badge badge--muted"}>
+              {palexuar} të palexuar
+            </span>
           </div>
-          <button className="toast__close" type="button" aria-label="Mbyll njoftimin" onClick={() => mbyll(n.id)}>
-            ×
-          </button>
+
+          {offline && (
+            <p className="njoftimet__offline" role="status">
+              Pa lidhje · po riprovojmë. Numri mund të jetë i vjetër.
+            </p>
+          )}
+
+          {lista.length === 0 ? (
+            <p className="muted">Ende pa njoftime. Kur shoferi përgjigjet, e shfaqim këtu.</p>
+          ) : (
+            <ul className="njoftimet__lista">
+              {lista.slice(0, 8).map((n) => (
+                <li key={n.id} className={n.lexuarMe ? "njoftimet__item" : "njoftimet__item njoftimet__item--re"}>
+                  <Link
+                    href={`/kerkesa/${n.kerkesId}?njoftim=${n.id}`}
+                    onClick={() => { setHapur(false); mbyllToast(n.id); }}
+                  >
+                    <span className="njoftimet__titull">{titulli(n)}</span>
+                    <span className="njoftimet__meta">{pershkrimi(n)}</span>
+                    <span className="njoftimet__koha">
+                      {new Date(n.krijuarMe).toLocaleString("sq-AL", {
+                        day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+                      })}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="njoftimet__foot">
+            <Link href="/njoftimet" onClick={() => setHapur(false)}>Shiko të gjitha njoftimet →</Link>
+            {lexuarMe && (
+              <span className="muted small">
+                Përditësuar {new Date(lexuarMe).toLocaleTimeString("sq-AL")}
+              </span>
+            )}
+          </div>
         </div>
-      ))}
+      )}
+
+      <div className="toast-stack" aria-live="polite" aria-atomic="false">
+        {toasts.map((n) => (
+          <div
+            key={n.id}
+            className={`toast ${n.lloji === "kerkese_refuzuar" ? "toast--info" : "toast--success"}`}
+            role="status"
+          >
+            <span className="toast__icon" aria-hidden>
+              {n.lloji === "kerkese_refuzuar" ? "!" : "✓"}
+            </span>
+            <div className="toast__body">
+              <strong>{titulli(n)}</strong>
+              <p>{pershkrimi(n)}</p>
+              <Link
+                className="toast__link"
+                href={`/kerkesa/${n.kerkesId}?njoftim=${n.id}`}
+                onClick={() => mbyllToast(n.id)}
+              >
+                Hap kërkesën →
+              </Link>
+            </div>
+            <button
+              className="toast__close"
+              type="button"
+              aria-label="Mbyll njoftimin"
+              onClick={() => mbyllToast(n.id)}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 /** Leja e shfletuesit për njoftime kur skeda është në sfond. */
 export function AktivizoNjoftimet() {
-  const [leja, setLeja] = useState<NotificationPermission | "pa_mbeshtetje" | null>(null);
-
-  useEffect(() => {
-    setLeja("Notification" in window ? Notification.permission : "pa_mbeshtetje");
-  }, []);
+  // Në server nuk ka leje (null); në shfletues lexohet direkt.
+  const fillestare = useSyncExternalStore(
+    () => () => {},
+    () => ("Notification" in window ? Notification.permission : "pa_mbeshtetje"),
+    () => null,
+  );
+  const [eRe, setLeja] = useState<NotificationPermission | null>(null);
+  const leja = eRe ?? fillestare;
 
   if (leja === null || leja === "pa_mbeshtetje") return null;
   if (leja === "granted") {

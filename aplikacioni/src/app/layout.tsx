@@ -36,12 +36,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Link>
             <nav className="site-nav" aria-label="Navigimi kryesor">
               <Link href="/">Udhëtimet</Link>
+              <Njoftimet />
               <Link href="/panel" className="site-nav__cta">Paneli im</Link>
             </nav>
           </div>
         </header>
         {children}
-        <Njoftimet />
         <Pwa />
       </body>
     </html>

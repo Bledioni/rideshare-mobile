@@ -24,6 +24,16 @@ export function idEVlefshme(id: unknown): id is string {
   return typeof id === "string" && id.length > 0 && id.length <= 128 && id.trim() === id;
 }
 
+/** ID-të e kërkesave dhe njoftimeve janë BIGSERIAL: vetëm numra brenda intervalit të bigint. */
+export function idNumerikEVlefshme(id: unknown): id is string {
+  if (typeof id !== "string" || !/^\d{1,19}$/.test(id)) return false;
+  try {
+    return BigInt(id) <= BigInt("9223372036854775807");
+  } catch {
+    return false;
+  }
+}
+
 /** Leximi nuk ndryshon asgjë. Shoferi sheh kërkesat e udhëtimit të vet; udhëtari vetëm të vetën. */
 export async function lexoGjendjen(
   udhetimId: string,
@@ -99,11 +109,20 @@ export async function dergoKerkesen(udhetimId: string, githubId: string): Promis
   return rows.length === 1 ? "derguar" : "ekziston";
 }
 
-export type RezultatiPranimit = "pranuar" | "tashme_pranuar" | "pa_vende" | "ndaluar" | "nuk_u_gjet";
+export type RezultatiPranimit =
+  | "pranuar"
+  | "tashme_pranuar"
+  | "pa_vende"
+  | "ndaluar"
+  | "nuk_u_gjet"
+  | "fushe";
 
-/** Pranimi bëhet në databazë (funksioni prano_kerkesen) që statusi dhe vendet të ruhen së bashku. */
+/**
+ * Pranimi bëhet në databazë (funksioni prano_kerkesen) që statusi, vendet dhe
+ * njoftimi i udhëtarit të ruhen së bashku në të njëjtin transaksion.
+ */
 export async function pranoKerkesen(kerkeseId: string, shoferId: string): Promise<RezultatiPranimit> {
-  if (!/^\d+$/.test(kerkeseId)) return "nuk_u_gjet";
+  if (!idNumerikEVlefshme(kerkeseId)) return "fushe";
   const sql = getSql();
   const rows = await sql`SELECT prano_kerkesen(${kerkeseId}::bigint, ${shoferId}) AS rezultati`;
   return rows[0].rezultati as RezultatiPranimit;
@@ -148,68 +167,4 @@ export async function ndryshoVendtakimin(
     RETURNING id
   `;
   return rows.length === 1 ? "ruajtur" : "ndaluar";
-}
-
-export type Njoftim = {
-  id: string; // unik për llojin + kërkesën
-  lloji: "kerkese_e_re" | "kerkese_pranuar";
-  udhetimId: string;
-  nisja: string;
-  destinacioni: string;
-  ora: string;
-  udhetari?: string;
-  shoferi?: string;
-  koha: string;
-};
-
-/**
- * Njoftimet për sesionin aktual:
- * - shoferi: kërkesat në pritje te udhëtimet e veta;
- * - udhëtari: kërkesat e veta që u pranuan.
- * Klienti mban mend cilat i ka shfaqur; serveri vetëm lexon.
- */
-export async function lexoNjoftimet(githubId: string): Promise<Njoftim[]> {
-  const sql = getSql();
-  const [teReja, tePranuara] = await Promise.all([
-    sql`
-      SELECT k.id, k.udhetim_id, u.nisja, u.destinacioni, u.ora, k.krijuar_me,
-        COALESCE(p.emri, 'Udhëtar') AS udhetari
-      FROM kerkesat k
-      JOIN udhetimet u ON u.id = k.udhetim_id
-      LEFT JOIN profilet p ON p.github_id = k.udhetar_id
-      WHERE u.shofer_id = ${githubId} AND k.statusi = 'ne_pritje'
-      ORDER BY k.krijuar_me DESC LIMIT 20
-    `,
-    sql`
-      SELECT k.id, k.udhetim_id, u.nisja, u.destinacioni, u.ora, k.ndryshuar_me,
-        COALESCE(p.emri, 'Shoferi') AS shoferi
-      FROM kerkesat k
-      JOIN udhetimet u ON u.id = k.udhetim_id
-      LEFT JOIN profilet p ON p.github_id = u.shofer_id
-      WHERE k.udhetar_id = ${githubId} AND k.statusi = 'pranuar'
-      ORDER BY k.ndryshuar_me DESC LIMIT 20
-    `,
-  ]);
-  return [
-    ...teReja.map((k): Njoftim => ({
-      id: `kerkese-${k.id}`,
-      lloji: "kerkese_e_re",
-      udhetimId: String(k.udhetim_id),
-      nisja: k.nisja,
-      destinacioni: k.destinacioni,
-      ora: k.ora,
-      udhetari: k.udhetari,
-      koha: new Date(k.krijuar_me).toISOString(),
-    })),
-    ...tePranuara.map((k): Njoftim => ({
-      id: `pranuar-${k.id}`,
-      lloji: "kerkese_pranuar",
-      udhetimId: String(k.udhetim_id),
-      nisja: k.nisja,
-      destinacioni: k.destinacioni,
-      ora: k.ora,
-      shoferi: k.shoferi,
-      koha: new Date(k.ndryshuar_me).toISOString(),
-    })),
-  ];
 }

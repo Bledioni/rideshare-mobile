@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Hyrja from "@/components/Hyrja";
 import { AktivizoNjoftimet } from "@/components/AktivizoNjoftimet";
+import { ZgjedhesiOre } from "@/components/ZgjedhesiOre";
 import { profiliIm } from "@/lib/lejet";
 import { lexoUdhetimetEMia, type UdhetimiIm } from "@/lib/kerkesat";
 import { ruajOren, shtoUdhetim } from "./actions";
@@ -80,7 +81,7 @@ export default async function Panel({ searchParams }: {
       <div className="form-grid">
         <label>Nisja<input name="nisja" required minLength={2} maxLength={60} placeholder="P.sh. Ferizaj" /></label>
         <label>Destinacioni<input name="destinacioni" required minLength={2} maxLength={60} defaultValue="AAB" /></label>
-        <label>Ora e nisjes<input name="ora" type="time" required defaultValue="08:15" /></label>
+        <ZgjedhesiOre name="ora" defaultValue="08:15" required />
         <label>Vende të lira<input name="vende" type="number" required min={1} max={8} defaultValue={2} /></label>
         <label className="form-grid__wide">Vendtakimi<input name="vendtakimi" required minLength={2} maxLength={60} placeholder="P.sh. Te sheshi" /></label>
       </div>

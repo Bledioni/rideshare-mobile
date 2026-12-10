@@ -205,6 +205,79 @@ label { color: var(--muted); font-size: 14px; font-weight: 500; }
   box-shadow: 0 0 0 3px var(--primary-soft); }
 input[type="time"] { color-scheme: dark; }
 
+/* Zgjedhësi i orës në formularin "Shto udhëtim të ri" */
+.ore-zgjedhesi { position: relative; display: grid; gap: 6px; min-width: 0; }
+.ore-zgjedhesi__etiketë { color: var(--muted); font-size: 14px; font-weight: 500; }
+.ore-zgjedhesi__trigger {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px;
+  padding: 7px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background:
+    linear-gradient(135deg, rgba(99, 102, 241, .15), rgba(56, 189, 248, .05)),
+    var(--bg-elev);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+.ore-zgjedhesi__trigger:hover { border-color: var(--border-strong); background:
+  linear-gradient(135deg, rgba(99, 102, 241, .22), rgba(56, 189, 248, .08)), var(--surface-2); }
+.ore-zgjedhesi__trigger[aria-expanded="true"] { border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft); }
+.ore-zgjedhesi__ikona { display: grid; place-items: center; flex: none; width: 34px; height: 34px;
+  border-radius: 10px; background: var(--primary-soft); color: #c7c8ff; }
+.ore-zgjedhesi__teksti { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.ore-zgjedhesi__teksti strong { font-family: var(--font-geist-mono), monospace; font-size: 18px;
+  line-height: 1.2; letter-spacing: .02em; }
+.ore-zgjedhesi__teksti small { color: var(--muted); font-size: 11.5px; line-height: 1.3; }
+.ore-zgjedhesi__shigjeta { display: grid; place-items: center; flex: none; color: var(--muted);
+  transition: transform .18s ease; }
+.ore-zgjedhesi__shigjeta--hap { transform: rotate(180deg); color: var(--text); }
+
+.ore-zgjedhesi__panel { position: absolute; z-index: 80; top: calc(100% + 8px); left: 0;
+  width: min(356px, calc(100vw - 40px)); max-height: min(78vh, 520px); overflow: auto;
+  display: grid; gap: 13px; padding: 15px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  box-shadow: var(--shadow); animation: ore-in .16s ease-out; }
+.ore-zgjedhesi__panel--lart { top: auto; bottom: calc(100% + 8px); animation-name: ore-in-lart; }
+@keyframes ore-in-lart { from { opacity: 0; transform: translateY(5px) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes ore-in { from { opacity: 0; transform: translateY(-5px) scale(.99); } to { opacity: 1; transform: none; } }
+.ore-zgjedhesi__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.ore-zgjedhesi__eyebrow { display: block; color: var(--muted); font-size: 11px; font-weight: 650;
+  text-transform: uppercase; letter-spacing: .08em; }
+.ore-zgjedhesi__preview { display: block; margin-top: 2px; font-family: var(--font-geist-mono), monospace;
+  font-size: 25px; line-height: 1.15; letter-spacing: .02em; }
+.ore-zgjedhesi__mbyll { display: grid; place-items: center; flex: none; width: 30px; height: 30px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted);
+  font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.ore-zgjedhesi__mbyll:hover { background: var(--bg-elev); border-color: var(--border); color: var(--text); }
+.ore-zgjedhesi__shpejta { display: grid; gap: 5px; }
+.ore-zgjedhesi__shpejta > span { color: var(--muted); font-size: 11px; font-weight: 650;
+  text-transform: uppercase; letter-spacing: .07em; }
+.ore-zgjedhesi__shpejta-lista { display: flex; flex-wrap: wrap; gap: 5px; }
+.ore-zgjedhesi__chip { min-height: 28px; padding: 3px 9px; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--bg-elev); color: var(--muted); font: inherit;
+  font-family: var(--font-geist-mono), monospace; font-size: 12px; cursor: pointer;
+  transition: border-color .12s, color .12s, background .12s; }
+.ore-zgjedhesi__chip:hover { color: var(--text); border-color: var(--border-strong); }
+.ore-zgjedhesi__chip[aria-pressed="true"] { color: var(--accent); border-color: rgba(56, 189, 248, .5);
+  background: rgba(56, 189, 248, .1); font-weight: 600; }
+.ore-zgjedhesi__kolonat { display: grid; gap: 10px; }
+.ore-zgjedhesi__grupi { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ore-zgjedhesi__grupi legend { margin-bottom: 5px; padding: 0; color: var(--muted);
+  font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .07em; }
+.ore-zgjedhesi__rrjeti { display: grid; gap: 4px; }
+.ore-zgjedhesi__rrjeti--ore { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.ore-zgjedhesi__rrjeti--minuta { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ore-zgjedhesi__opsion { min-width: 0; min-height: 31px; padding: 0 2px;
+  border: 1px solid transparent; border-radius: 7px; background: var(--bg-elev); color: var(--muted);
+  font: inherit; font-family: var(--font-geist-mono), monospace; font-size: 12.5px; cursor: pointer;
+  font-variant-numeric: tabular-nums; transition: border-color .12s, color .12s, background .12s; }
+.ore-zgjedhesi__opsion:hover { color: var(--text); border-color: var(--border-strong); }
+.ore-zgjedhesi__opsion[aria-pressed="true"] { color: white; border-color: var(--primary);
+  background: var(--primary); font-weight: 700; box-shadow: 0 4px 12px rgba(99, 102, 241, .28); }
+.ore-zgjedhesi__konfirmo { min-height: 39px; border: 1px solid var(--primary); border-radius: 9px;
+  background: var(--primary); color: white; font: inherit; font-size: 14px; font-weight: 650;
+  cursor: pointer; transition: background .15s, border-color .15s; }
+.ore-zgjedhesi__konfirmo:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+
 /* Java 8 · vendtakimi */
 .meeting-picker__intro, .meeting-picker__accuracy { color: var(--muted); font-size: 14px; }
 .meeting-picker__actions { display: flex; flex-wrap: wrap; gap: 10px; }

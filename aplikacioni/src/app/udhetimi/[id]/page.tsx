@@ -4,7 +4,7 @@ import { GjendjaUdhetimit } from "@/components/GjendjaUdhetimit";
 import { ZgjedhVendtakimin } from "@/components/VendtakimiLokale";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getSql } from "@/lib/db";
+import { lexoGjendjen, type GjendjaUdhetimit as Gjendja } from "@/lib/kerkesat";
 import { gjejUdhetimin } from "@/lib/udhetimet";
 
 export const dynamic = "force-dynamic";
@@ -30,17 +30,24 @@ export default async function Detajet({
   if (!udhetim) notFound();
 
   // Shoferi pronar njihet nga sesioni dhe udhëtimi, jo nga URL-ja.
-  let eshtePronar = false;
+  // Java 13: gjendja lexohet edhe në server, që faqja e parë të ketë kartën
+  // përfundimtare dhe butoni të mos lëvizë kur mbërrin përgjigjja e klientit.
+  let sesioniId: string | null = null;
   try {
     const session = await getServerSession(authOptions);
     const githubId = session?.user?.id;
-    if (githubId && /^\d+$/.test(githubId)) {
-      const rows = await getSql()`SELECT 1 FROM udhetimet WHERE id = ${id} AND shofer_id = ${githubId}`;
-      eshtePronar = rows.length === 1;
-    }
+    if (githubId && /^\d+$/.test(githubId)) sesioniId = githubId;
   } catch {
-    eshtePronar = false;
+    sesioniId = null;
   }
+
+  let gjendjaFillestare: Gjendja | null = null;
+  try {
+    gjendjaFillestare = await lexoGjendjen(String(udhetim.id), sesioniId);
+  } catch {
+    gjendjaFillestare = null; // klienti provon përsëri, si më parë
+  }
+  const eshtePronar = gjendjaFillestare?.roli === "shofer";
 
   return (
     <main>
@@ -51,7 +58,7 @@ export default async function Detajet({
         <p className="muted">Nisja në orën <strong>{udhetim.ora}</strong></p>
       </header>
       {/* Java 10: vendet, kërkesa, pranimi dhe vendtakimi rilexohen nga serveri çdo 5 sekonda. */}
-      <GjendjaUdhetimit udhetimId={udhetim.id} />
+      <GjendjaUdhetimit udhetimId={udhetim.id} fillestare={gjendjaFillestare} />
       {/* Java 8 + 10: vetëm shoferi pronar e ndryshon vendtakimin; ruhet në server. */}
       {eshtePronar && <ZgjedhVendtakimin udhetimId={udhetim.id} fillestar={udhetim.vendtakimi} />}
     </main>

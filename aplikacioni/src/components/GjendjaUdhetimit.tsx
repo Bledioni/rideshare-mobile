@@ -23,8 +23,15 @@ const emriStatusit = (s: StatusiKerkeses) => (s === "pranuar" ? "U pranua" : "N�
  * - Timer-i dhe kërkesa në pritje pastrohen kur largohesh nga faqja.
  * - Nëse leximi dështon, mbahen vlerat e fundit dhe shfaqet "Po rilidhemi".
  */
-export function GjendjaUdhetimit({ udhetimId }: { udhetimId: string }) {
-  const [gjendja, setGjendja] = useState<Gjendja | null>(null);
+export function GjendjaUdhetimit({
+  udhetimId,
+  fillestare = null,
+}: {
+  udhetimId: string;
+  fillestare?: Gjendja | null;
+}) {
+  // Java 13: faqja e parë vjen me gjendjen e lexuar në server, pa kornizë bosh.
+  const [gjendja, setGjendja] = useState<Gjendja | null>(fillestare);
   const [offline, setOffline] = useState(false);
   const [duke, setDuke] = useState<string | null>(null); // veprimi në pritje
   const [mesazhi, setMesazhi] = useState<{ tekst: string; gabim: boolean } | null>(null);

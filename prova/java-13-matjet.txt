@@ -1,0 +1,63 @@
+Java 13 · RideShare · matjet me Lighthouse
+==========================================
+
+Faqja:        http://localhost:3100/udhetimi/1 (detajet e udhëtimit, të dhëna fiktive)
+Versioni:     `npm run build` + `npm run start` (prodhim lokal)
+Lighthouse:   12.8.2
+Chrome:       160.0.8195.19 (headless)
+Profili:      Mobile, ekran 412 × 823, rrjet i simuluar 150 ms RTT / 1638 kbps
+Cache:        i ftohtë, pa sesion (mysafir), i njëjti profil në të gjitha matjet
+Metrika:      Cumulative Layout Shift (CLS)
+
+Komanda:
+  npx lighthouse http://localhost:3100/udhetimi/1 \
+    --only-categories=performance --form-factor=mobile \
+    --screenEmulation.mobile --throttling-method=simulate \
+    --chrome-flags="--headless=new --no-sandbox" \
+    --output=json --output-path=<skedari>.json
+
+PARA ndryshimit (commit af1dee5)
+--------------------------------
+Run 1:  CLS 0       LCP 2.8 s   FCP 0.8 s   Performance 89
+Run 2:  CLS 0.059   LCP 2.3 s   FCP 0.8 s   Performance 98
+Run 3:  CLS 0.059   LCP 2.3 s   FCP 0.8 s   Performance 98
+Mediana CLS: 0.059
+
+Elementi që u zhvendos (Run 2, auditimi "layout-shifts"):
+  body > footer.site-footer
+  Karta "Gjendja e udhëtimit" fillimisht ishte një rresht i vogël
+  ("Po lexohet gjendja nga serveri…") dhe më pas u zëvendësua nga karta e plotë
+  pas përgjigjes së klientit, duke e shtyrë përmbajtjen poshtë.
+
+PAS ndryshimit (karta vjen e renderuar nga serveri)
+---------------------------------------------------
+Run 1:  CLS 0   LCP 2.2 s   FCP 0.8 s   Performance 99
+Run 2:  CLS 0   LCP 2.6 s   FCP 0.8 s   Performance 97
+Run 3:  CLS 0   LCP 2.6 s   FCP 0.8 s   Performance 97
+Mediana CLS: 0
+
+Auditimi "layout-shifts" pas ndryshimit: asnjë element i zhvendosur.
+
+Luhatja: në versionin "para" vetëm 2 nga 3 matjet kapën zhvendosjen (e para dha 0),
+prandaj u përdor mediana. LCP-ja luhatet 2.2–2.6 s në të dy variantet dhe nuk
+është metrika e zgjedhur.
+
+Provat e plota: java-13-lighthouse-para.json dhe java-13-lighthouse-pas.json.
+Pamja e faqes pas ndryshimit: java-13-faqja.png.
+
+Prova e rezervimit (server + databazë, pas ndryshimit)
+------------------------------------------------------
+Komanda: node --env-file=.env scripts/prova-gara.mjs
+
+  ✔ Udhëtari nuk mund të pranojë: ndaluar
+  ✔ Shofer tjetër nuk mund të pranojë: ndaluar
+  ✔ ID që nuk ekziston: nuk_u_gjet
+  ✔ Vendet nuk ndryshuan pas refuzimeve: 1
+  ✔ Gara jep një pranim dhe një refuzim: pa_vende,pranuar
+  ✔ Vendet mbeten 0: 0
+  ✔ Vetëm një kërkesë u pranua: 1
+  ✔ Vetëm fituesi mori njoftim: 1
+  ✔ Përsëritja e fituesit: tashme_pranuar
+  ✔ Vendet mbeten 0 pas përsëritjes: 0
+
+  Të gjitha provat kaluan.
